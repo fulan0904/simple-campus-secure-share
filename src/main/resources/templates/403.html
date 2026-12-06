@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('无权访问')}"></head>
+<body>
+<main class="container" style="margin-top:80px">
+    <div class="card center" style="max-width:480px; margin: 0 auto;">
+        <h1 style="color:#c53030">403 无权访问</h1>
+        <p class="muted">您没有权限访问该页面，该操作已被记录到安全日志。</p>
+        <p><a class="btn" th:href="@{/home}">返回首页</a></p>
+    </div>
+</main>
+</body>
+</html>

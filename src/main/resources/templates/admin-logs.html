@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('安全日志')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div class="card">
+        <h1>安全日志</h1>
+        <table>
+            <thead>
+            <tr>
+                <th>时间</th>
+                <th>用户</th>
+                <th>动作</th>
+                <th>IP</th>
+                <th>详情</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="log : ${logs}">
+                <td th:text="${#temporals.format(log.createdAt, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                <td th:text="${log.username}"></td>
+                <td th:text="${log.action}"></td>
+                <td th:text="${log.ipAddress}"></td>
+                <td class="muted" th:text="${log.detail}"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(logs)}">
+                <td colspan="5" class="center muted">暂无日志</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
+    </div>
+</main>
+</body>
+</html>

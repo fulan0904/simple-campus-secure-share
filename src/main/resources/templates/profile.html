@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('个人中心')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <h1>个人中心</h1>
+
+        <!-- 页签导航 -->
+        <div class="tabs">
+            <a th:href="@{/profile(tab='info')}" th:classappend="${tab == 'info'} ? 'active'">个人信息</a>
+            <a th:href="@{/profile(tab='uploads')}" th:classappend="${tab == 'uploads'} ? 'active'">我的上传</a>
+            <a th:href="@{/profile(tab='favorites')}" th:classappend="${tab == 'favorites'} ? 'active'">我的收藏</a>
+            <a th:href="@{/profile(tab='history')}" th:classappend="${tab == 'history'} ? 'active'">下载历史</a>
+        </div>
+
+        <!-- ============ 个人信息 ============ -->
+        <div th:if="${tab == 'info'}">
+            <table class="detail-table">
+                <tbody>
+                <tr>
+                    <th>用户名</th>
+                    <td th:text="${me.username}"></td>
+                </tr>
+                <tr>
+                    <th>昵称</th>
+                    <td th:text="${me.nickname} ?: '（未设置）'"></td>
+                </tr>
+                <tr>
+                    <th>邮箱</th>
+                    <td th:text="${me.email} ?: '（未设置）'"></td>
+                </tr>
+                <tr>
+                    <th>角色</th>
+                    <td>
+                        <span th:if="${me.role.name() == 'ROLE_ADMIN'}" class="badge badge-on">管理员</span>
+                        <span th:if="${me.role.name() == 'ROLE_USER'}" class="badge badge-off">普通用户</span>
+                    </td>
+                </tr>
+                <tr>
+                    <th>注册时间</th>
+                    <td th:text="${#temporals.format(me.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                </tr>
+                </tbody>
+            </table>
+
+            <h2 class="mt">修改个人信息</h2>
+            <form th:action="@{/profile/update}" method="post" style="max-width:420px">
+                <div class="form-group">
+                    <label for="nickname">昵称</label>
+                    <input type="text" id="nickname" name="nickname" maxlength="32" th:value="${me.nickname}">
+                </div>
+                <div class="form-group">
+                    <label for="email">邮箱</label>
+                    <input type="text" id="email" name="email" maxlength="128" th:value="${me.email}">
+                </div>
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn">保存</button>
+                <a class="btn" style="background:#718096" th:href="@{/account/password}">修改密码</a>
+            </form>
+        </div>
+
+        <!-- ============ 我的上传 ============ -->
+        <div th:if="${tab == 'uploads'}">
+            <h2>上传新资料</h2>
+            <form th:action="@{/files/upload}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="title">资料标题</label>
+                    <input type="text" id="title" name="title" required>
+                </div>
+                <div class="form-group">
+                    <label for="subject">所属学科</label>
+                    <select id="subject" name="subject">
+                        <option value="">未选择</option>
+                        <option th:each="s : ${subjects}" th:value="${s.name}" th:text="${s.name}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="course">所属课程</label>
+                    <select id="course" name="course">
+                        <option value="">未选择</option>
+                        <option th:each="c : ${allCourses}" th:value="${c.name}"
+                                th:text="${c.name}"
+                                th:attr="data-subject=${subjectNames[c.parentId]}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="materialType">资料类型</label>
+                    <select id="materialType" name="materialType">
+                        <option value="">未选择</option>
+                        <option th:each="t : ${types}" th:value="${t.name}" th:text="${t.name}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tags">标签（多个用逗号分隔）</label>
+                    <input type="text" id="tags" name="tags" placeholder="如：期末复习,重点整理">
+                </div>
+                <div class="form-group">
+                    <label for="description">内容简介</label>
+                    <textarea id="description" name="description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="files">选择文件（可多选）</label>
+                    <input type="file" id="files" name="files" multiple required>
+                    <p class="muted">支持：pdf、doc、docx、xls、xlsx、ppt、pptx、txt、md、jpg、jpeg、png、zip；单个 ≤ 20MB</p>
+                </div>
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn">上传</button>
+            </form>
+
+            <h2 class="mt">我的上传记录</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>标题</th>
+                    <th>分类</th>
+                    <th>状态</th>
+                    <th>文件名</th>
+                    <th>大小</th>
+                    <th>操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="f : ${myFiles}">
+                    <td><a th:href="@{/files/{id}(id=${f.id})}" th:text="${f.title}"></a></td>
+                    <td class="muted">
+                        <span th:if="${f.subject}" th:text="${f.subject}"></span>
+                        <span th:if="${f.course}" th:text="' / ' + ${f.course}"></span>
+                        <span th:if="${f.materialType}" th:text="' / ' + ${f.materialType}"></span>
+                    </td>
+                    <td>
+                        <span th:if="${f.status.name() == 'PENDING'}" class="badge badge-pending">待审核</span>
+                        <span th:if="${f.status.name() == 'APPROVED'}" class="badge badge-approved">已通过</span>
+                        <span th:if="${f.status.name() == 'REJECTED'}" class="badge badge-rejected">已拒绝</span>
+                        <div class="muted" th:if="${f.status.name() == 'REJECTED' and f.rejectReason != null}"
+                             th:text="'原因：' + ${f.rejectReason}"></div>
+                    </td>
+                    <td th:text="${f.fileName}"></td>
+                    <td th:text="${f.formattedSize}"></td>
+                    <td>
+                        <a class="btn btn-sm" th:href="@{/files/{id}/edit(id=${f.id})}">编辑</a>
+                        <a class="btn btn-sm" th:if="${f.status.name() == 'APPROVED'}"
+                           th:href="@{/files/{id}/download(id=${f.id})}">下载</a>
+                        <form th:action="@{/files/{id}/delete(id=${f.id})}" method="post"
+                              onsubmit="return confirm('确定删除该资料吗？此操作不可恢复。')" style="display:inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(myFiles)}">
+                    <td colspan="6" class="center muted">还没有上传过资料</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ============ 我的收藏 ============ -->
+        <div th:if="${tab == 'favorites'}">
+            <table>
+                <thead>
+                <tr>
+                    <th>标题</th>
+                    <th>上传者</th>
+                    <th>大小</th>
+                    <th>收藏时间</th>
+                    <th>操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="fav : ${favorites}">
+                    <td><a th:href="@{/files/{id}(id=${fav.file.id})}" th:text="${fav.file.title}"></a></td>
+                    <td th:text="${fav.file.owner.username}"></td>
+                    <td th:text="${fav.file.formattedSize}"></td>
+                    <td th:text="${#temporals.format(fav.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                    <td>
+                        <a class="btn btn-sm" th:href="@{/files/{id}/download(id=${fav.file.id})}"
+                           th:if="${fav.file.status.name() == 'APPROVED'}">下载</a>
+                        <form th:action="@{/files/{id}/favorite(id=${fav.file.id})}" method="post" style="display:inline">
+                            <input type="hidden" name="back" value="profile-favorites">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-danger btn-sm">取消收藏</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(favorites)}">
+                    <td colspan="5" class="center muted">暂无收藏，去资料详情页收藏喜欢的资料吧</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ============ 下载历史 ============ -->
+        <div th:if="${tab == 'history'}">
+            <table>
+                <thead>
+                <tr>
+                    <th>标题</th>
+                    <th>上传者</th>
+                    <th>下载时间</th>
+                    <th>操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="rec : ${history}">
+                    <td>
+                        <a th:if="${rec.file != null}" th:href="@{/files/{id}(id=${rec.file.id})}"
+                           th:text="${rec.file.title}"></a>
+                        <span th:if="${rec.file == null}" class="muted">资料已被删除</span>
+                    </td>
+                    <td th:text="${rec.file != null} ? ${rec.file.owner.username} : '-'"></td>
+                    <td th:text="${#temporals.format(rec.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                    <td>
+                        <a class="btn btn-sm" th:if="${rec.file != null and rec.file.status.name() == 'APPROVED'}"
+                           th:href="@{/files/{id}/download(id=${rec.file.id})}">再次下载</a>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(history)}">
+                    <td colspan="4" class="center muted">暂无下载记录</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script>
+// 所属学科 -> 所属课程 联动：课程下拉框只显示当前学科下的课程
+(function () {
+    var subjectSel = document.getElementById('subject');
+    var courseSel = document.getElementById('course');
+    if (!subjectSel || !courseSel) return;
+
+    function refreshCourses() {
+        var selected = subjectSel.value;
+        var options = courseSel.options;
+        var currentCourse = courseSel.value;
+        var currentVisible = false;
+
+        for (var i = 0; i < options.length; i++) {
+            var opt = options[i];
+            var subject = opt.getAttribute('data-subject');
+            var visible = !subject || selected === '' || subject === selected;
+            opt.hidden = !visible;
+            opt.disabled = !visible;
+            if (visible && opt.value === currentCourse) currentVisible = true;
+        }
+        // 切换学科后原课程不再属于该学科，则重置为「未选择」
+        if (currentCourse && !currentVisible) courseSel.value = '';
+    }
+
+    subjectSel.addEventListener('change', refreshCourses);
+    refreshCourses();
+})();
+</script>
+</body>
+</html>

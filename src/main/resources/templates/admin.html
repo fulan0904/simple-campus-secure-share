@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('管理后台')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <h1>管理后台</h1>
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+        <div class="card" style="flex:1; min-width:220px;">
+            <h2>用户管理</h2>
+            <p class="muted">查看用户、启用/禁用账号、调整角色</p>
+            <a class="btn" th:href="@{/admin/users}">进入</a>
+        </div>
+        <div class="card" style="flex:1; min-width:220px;">
+            <h2>资料审核
+                <span class="nav-badge" th:if="${pendingCount != null and pendingCount > 0}"
+                      th:text="${pendingCount}"
+                      title="待审核资料数量"></span>
+            </h2>
+            <p class="muted">审核上传资料、驳回可填写原因、删除违规资料</p>
+            <a class="btn" th:href="@{/admin/files}">进入</a>
+        </div>
+        <div class="card" style="flex:1; min-width:220px;">
+            <h2>分类管理</h2>
+            <p class="muted">管理学科、课程、资料类型分类体系</p>
+            <a class="btn" th:href="@{/admin/categories}">进入</a>
+        </div>
+        <div class="card" style="flex:1; min-width:220px;">
+            <h2>数据概览</h2>
+            <p class="muted">平台总上传量、下载量等统计</p>
+            <a class="btn" th:href="@{/admin/stats}">进入</a>
+        </div>
+        <div class="card" style="flex:1; min-width:220px;">
+            <h2>安全日志</h2>
+            <p class="muted">登录、上传、下载、越权等审计记录</p>
+            <a class="btn" th:href="@{/admin/logs}">进入</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

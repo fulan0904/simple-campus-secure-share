@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('首页')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <h1>学习资料</h1>
+
+        <!-- 分类导航：学科门类 - 课程 - 资料类型 -->
+        <div class="filter-bar">
+            <div class="filter-row">
+                <span class="filter-label">学科：</span>
+                <a class="filter-item" th:classappend="${subject == null} ? 'active'"
+                   th:href="@{/home(q=${q}, type=${type})}">全部</a>
+                <a class="filter-item" th:each="s : ${subjects}"
+                   th:classappend="${s.name == subject} ? 'active'"
+                   th:href="@{/home(subject=${s.name}, q=${q}, type=${type})}"
+                   th:text="${s.name}"></a>
+            </div>
+            <div class="filter-row" th:if="${subject != null and !#lists.isEmpty(courses)}">
+                <span class="filter-label">课程：</span>
+                <a class="filter-item" th:classappend="${course == null} ? 'active'"
+                   th:href="@{/home(subject=${subject}, q=${q}, type=${type})}">全部</a>
+                <a class="filter-item" th:each="c : ${courses}"
+                   th:classappend="${c.name == course} ? 'active'"
+                   th:href="@{/home(subject=${subject}, course=${c.name}, q=${q}, type=${type})}"
+                   th:text="${c.name}"></a>
+            </div>
+            <div class="filter-row">
+                <span class="filter-label">类型：</span>
+                <a class="filter-item" th:classappend="${type == null} ? 'active'"
+                   th:href="@{/home(q=${q}, subject=${subject}, course=${course})}">全部</a>
+                <a class="filter-item" th:each="t : ${types}"
+                   th:classappend="${t.name == type} ? 'active'"
+                   th:href="@{/home(type=${t.name}, q=${q}, subject=${subject}, course=${course})}"
+                   th:text="${t.name}"></a>
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <form th:action="@{/home}" method="get">
+                <input type="hidden" name="subject" th:value="${subject}">
+                <input type="hidden" name="course" th:value="${course}">
+                <input type="hidden" name="type" th:value="${type}">
+                <input type="text" name="q" th:value="${q}" placeholder="按标题、标签、简介模糊搜索">
+                <button type="submit" class="btn btn-sm">搜索</button>
+            </form>
+            <button type="submit" form="batch-form" th:if="${loggedIn}" class="btn btn-sm"
+                    onclick="return confirm('确定批量下载勾选的资料吗？')">批量下载所选</button>
+        </div>
+
+        <!-- 批量下载表单：表格中的复选框通过 form 属性挂接到此表单 -->
+        <form id="batch-form" th:if="${loggedIn}" th:action="@{/files/batch-download}" method="get"></form>
+
+        <div class="table-responsive">
+        <table>
+            <thead>
+            <tr>
+                <th th:if="${loggedIn}" style="width:36px"></th>
+                <th>标题</th>
+                <th>分类</th>
+                <th>标签</th>
+                <th>点赞数</th>
+                <th>收藏数</th>
+                <th>评分</th>
+                <th>下载次数</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${files}">
+                <td th:if="${loggedIn}"><input type="checkbox" name="ids" th:value="${f.id}" form="batch-form"></td>
+                <td>
+                    <a th:href="@{/files/{id}(id=${f.id})}" th:text="${f.title}"></a>
+                    <span class="muted" th:if="${f.materialType}" th:text="'[' + ${f.materialType} + ']'"></span>
+                </td>
+                <td class="muted">
+                    <span th:if="${f.subject}" th:text="${f.subject}"></span>
+                    <span th:if="${f.course}" th:text="' / ' + ${f.course}"></span>
+                </td>
+                <td>
+                    <th:block th:if="${f.tags}">
+                        <span class="tag" th:each="t : ${#strings.arraySplit(f.tags, '[,，]')}"
+                              th:text="${#strings.trim(t)}"></span>
+                    </th:block>
+                </td>
+                <td th:text="${stats[f.id].likes}"></td>
+                <td th:text="${stats[f.id].favorites}"></td>
+                <td>
+                    <span th:if="${stats[f.id].avgRating != null}"
+                          th:text="${#numbers.formatDecimal(stats[f.id].avgRating, 1, 1)} + ' 分'"></span>
+                    <span th:if="${stats[f.id].avgRating == null}" class="muted">暂无</span>
+                </td>
+                <td th:text="${f.downloadCount}"></td>
+                <td>
+                    <a class="btn btn-sm btn-nowrap" th:if="${loggedIn}"
+                       th:href="@{/files/{id}/download(id=${f.id})}">下载</a>
+                    <a class="btn btn-sm btn-nowrap" th:if="${!loggedIn}" th:href="@{/login}">登录下载</a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(files)}">
+                <td colspan="9" class="center muted">暂无资料</td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+
+        <div class="pagination" th:if="${pageResult.totalPages > 1}">
+            <a th:if="${pageResult.hasPrevious()}"
+               th:href="@{/home(page=${pageResult.number - 1}, q=${q}, subject=${subject}, course=${course}, type=${type})}">上一页</a>
+            <span th:text="${(pageResult.number + 1) + ' / ' + pageResult.totalPages}"></span>
+            <a th:if="${pageResult.hasNext()}"
+               th:href="@{/home(page=${pageResult.number + 1}, q=${q}, subject=${subject}, course=${course}, type=${type})}">下一页</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

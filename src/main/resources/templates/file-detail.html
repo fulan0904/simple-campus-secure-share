@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('资料详情')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div class="card" style="max-width:860px; margin: 0 auto;">
+        <h1 th:text="${file.title}"></h1>
+
+        <p th:if="${file.tags}">
+            <span class="tag" th:each="t : ${#strings.arraySplit(file.tags, '[,，]')}"
+                  th:text="${#strings.trim(t)}"></span>
+        </p>
+
+        <table class="detail-table">
+            <tbody>
+            <tr><th>文件名</th><td th:text="${file.fileName}"></td></tr>
+            <tr><th>分类</th>
+                <td>
+                    <span th:if="${file.subject}" th:text="${file.subject}"></span>
+                    <span th:if="${file.course}" th:text="' / ' + ${file.course}"></span>
+                    <span th:if="${file.materialType}" th:text="' / ' + ${file.materialType}"></span>
+                    <span th:if="${file.subject == null and file.course == null and file.materialType == null}" class="muted">未分类</span>
+                </td>
+            </tr>
+            <tr><th>内容简介</th><td th:text="${file.description} ?: '（无）'"></td></tr>
+            <tr><th>上传者</th><td th:text="${file.owner.username}"></td></tr>
+            <tr><th>大小</th><td th:text="${file.formattedSize}"></td></tr>
+            <tr>
+                <th>状态</th>
+                <td>
+                    <span th:if="${file.status.name() == 'PENDING'}" class="badge badge-pending">待审核</span>
+                    <span th:if="${file.status.name() == 'APPROVED'}" class="badge badge-approved">已通过</span>
+                    <span th:if="${file.status.name() == 'REJECTED'}" class="badge badge-rejected">已拒绝</span>
+                    <span class="muted" th:if="${file.status.name() == 'REJECTED' and file.rejectReason != null}"
+                          th:text="'（驳回原因：' + ${file.rejectReason} + '）'"></span>
+                </td>
+            </tr>
+            <tr>
+                <th>下载次数</th>
+                <td th:text="${file.downloadCount}"></td>
+            </tr>
+            <tr>
+                <th>平均评分</th>
+                <td>
+                    <span th:if="${avgRating != null}"
+                          th:text="${#numbers.formatDecimal(avgRating, 1, 1)} + ' 分（' + ${ratingCount} + ' 人评分）'"></span>
+                    <span th:if="${avgRating == null}" class="muted">暂无评分</span>
+                </td>
+            </tr>
+            <tr>
+                <th>互动数据</th>
+                <td th:text="'收藏 ' + ${favoriteCount} + ' 次 · 点赞 ' + ${likeCount} + ' 次'"></td>
+            </tr>
+            <tr><th>上传时间</th><td th:text="${#temporals.format(file.createdAt, 'yyyy-MM-dd HH:mm')}"></td></tr>
+            <tr><th>SHA-256</th><td class="muted" style="word-break:break-all" th:text="${file.sha256}"></td></tr>
+            </tbody>
+        </table>
+
+        <div class="mt">
+            <a class="btn" th:if="${canDownload}" th:href="@{/files/{id}/download(id=${file.id})}">下载</a>
+            <form th:if="${loggedIn and file.status.name() == 'APPROVED'}"
+                  th:action="@{/files/{id}/favorite(id=${file.id})}" method="post" class="inline-form">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn"
+                        th:text="${hasFavorited} ? '取消收藏' : '收藏'"></button>
+            </form>
+            <form th:if="${loggedIn and file.status.name() == 'APPROVED'}"
+                  th:action="@{/files/{id}/like(id=${file.id})}" method="post" class="inline-form">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn" th:text="${hasLiked} ? '取消点赞' : '点赞'"></button>
+            </form>
+            <a class="btn" th:if="${canEdit}" th:href="@{/files/{id}/edit(id=${file.id})}">编辑</a>
+            <form th:if="${canDelete}" th:action="@{/files/{id}/delete(id=${file.id})}" method="post"
+                  onsubmit="return confirm('确定删除该资料吗？此操作不可恢复。')" style="display:inline">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-danger">删除</button>
+            </form>
+            <a class="btn" th:href="@{/home}" style="background:#718096">返回</a>
+        </div>
+
+        <!-- 评分 -->
+        <div class="mt" th:if="${loggedIn and file.status.name() == 'APPROVED'}">
+            <form th:action="@{/files/{id}/rate(id=${file.id})}" method="post" style="display:inline">
+                <label style="display:inline; margin-right:8px">给这份资料评分：</label>
+                <select name="score" class="inline-select">
+                    <option th:each="s : ${#numbers.sequence(5, 1)}"
+                            th:value="${s}" th:text="${s} + ' 分'"
+                            th:selected="${myScore != null and myScore == s}"></option>
+                </select>
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-sm">提交评分</button>
+            </form>
+        </div>
+
+        <!-- 在线预览（PDF.js / 图片） -->
+        <div class="preview-box" th:if="${file.previewable and (file.status.name() == 'APPROVED' or canDelete)}">
+            <h2 style="text-align:left">在线预览</h2>
+
+            <img th:if="${#strings.startsWith(file.contentType, 'image/')}"
+                 th:src="@{/files/{id}/preview(id=${file.id})}" alt="图片预览">
+
+            <th:block th:if="${file.contentType == 'application/pdf'}">
+                <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+                <div id="pdf-viewer"></div>
+                <p id="pdf-fallback" class="muted" style="display:none">预览加载失败（可能无法访问 CDN），请下载后查看。</p>
+                <script th:inline="javascript">
+                    (function () {
+                        if (typeof pdfjsLib === 'undefined') {
+                            document.getElementById('pdf-fallback').style.display = 'block';
+                            return;
+                        }
+                        pdfjsLib.GlobalWorkerOptions.workerSrc =
+                            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                        const url = /*[[@{/files/{id}/preview(id=${file.id})}]]*/ '';
+                        pdfjsLib.getDocument(url).promise.then(function (pdf) {
+                            const viewer = document.getElementById('pdf-viewer');
+                            for (let i = 1; i <= pdf.numPages; i++) {
+                                pdf.getPage(i).then(function (page) {
+                                    const scale = 1.5;
+                                    const viewport = page.getViewport({scale: scale});
+                                    const canvas = document.createElement('canvas');
+                                    canvas.width = viewport.width;
+                                    canvas.height = viewport.height;
+                                    viewer.appendChild(canvas);
+                                    page.render({canvasContext: canvas.getContext('2d'), viewport: viewport});
+                                });
+                            }
+                        }).catch(function () {
+                            document.getElementById('pdf-fallback').style.display = 'block';
+                        });
+                    })();
+                </script>
+            </th:block>
+        </div>
+        <p class="muted" th:if="${!file.previewable}">
+            该文件类型（<span th:text="${file.contentType}"></span>）暂不支持在线预览，请下载后查看。
+        </p>
+        <p class="muted" th:if="${file.previewable and file.status.name() == 'PENDING'}">
+            资料审核通过后即可在线预览。
+        </p>
+
+        <!-- 评论交流 -->
+        <div class="mt" id="comments">
+            <h2>评论交流（<span th:text="${#lists.size(comments)}"></span>）</h2>
+
+            <div th:if="${loggedIn}" style="margin-bottom:16px">
+                <form th:action="@{/files/{id}/comment(id=${file.id})}" method="post">
+                    <textarea name="content" placeholder="留言提问或分享学习心得（最多 500 字）" required></textarea>
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <button type="submit" class="btn btn-sm" style="margin-top:8px">发表评论</button>
+                </form>
+            </div>
+            <p class="muted" th:if="${!loggedIn}">
+                <a th:href="@{/login}">登录</a> 后可参与评论交流。
+            </p>
+
+            <div th:each="c : ${comments}" th:if="${c.parent == null}">
+                <div class="comment-item">
+                    <div>
+                        <strong th:text="${c.user.username}"></strong>
+                        <span class="comment-meta"
+                              th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}"></span>
+                    </div>
+                    <div class="comment-content" th:text="${c.content}"></div>
+                    <details class="reply" th:if="${loggedIn}">
+                        <summary>回复</summary>
+                        <form th:action="@{/files/{id}/comment(id=${file.id})}" method="post">
+                            <textarea name="content" required></textarea>
+                            <input type="hidden" name="parentId" th:value="${c.id}">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-sm" style="margin-top:6px">回复</button>
+                        </form>
+                    </details>
+                    <form th:if="${canDelete or c.user.username == #authentication.name}"
+                          th:action="@{/files/{id}/comment/{cid}/delete(id=${file.id}, cid=${c.id})}"
+                          method="post" style="display:inline"
+                          onsubmit="return confirm('确定删除该评论吗？')">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn-link2">删除</button>
+                    </form>
+
+                    <!-- 楼中楼回复 -->
+                    <div class="comment-reply" th:each="r : ${comments}" th:if="${r.parent != null and r.parent.id == c.id}">
+                        <div class="comment-item">
+                            <div>
+                                <strong th:text="${r.user.username}"></strong>
+                                <span class="comment-meta"
+                                      th:text="${#temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm')}"></span>
+                            </div>
+                            <div class="comment-content" th:text="${r.content}"></div>
+                            <form th:if="${canDelete or r.user.username == #authentication.name}"
+                                  th:action="@{/files/{id}/comment/{cid}/delete(id=${file.id}, cid=${r.id})}"
+                                  method="post" style="display:inline"
+                                  onsubmit="return confirm('确定删除该评论吗？')">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <button type="submit" class="btn-link2">删除</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(comments)}">还没有评论，来抢沙发吧。</p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

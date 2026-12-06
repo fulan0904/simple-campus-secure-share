@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('资料审核')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <h1>资料审核</h1>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>标题</th>
+                <th>分类</th>
+                <th>上传者</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${files}">
+                <td th:text="${f.id}"></td>
+                <td>
+                    <a th:href="@{/files/{id}(id=${f.id})}" th:text="${f.title}"></a>
+                    <div class="muted" th:if="${f.status.name() == 'REJECTED' and f.rejectReason != null}"
+                         th:text="'驳回原因：' + ${f.rejectReason}"></div>
+                </td>
+                <td class="muted">
+                    <span th:if="${f.subject}" th:text="${f.subject}"></span>
+                    <span th:if="${f.course}" th:text="' / ' + ${f.course}"></span>
+                    <span th:if="${f.materialType}" th:text="' / ' + ${f.materialType}"></span>
+                </td>
+                <td th:text="${f.owner.username}"></td>
+                <td>
+                    <span th:if="${f.status.name() == 'PENDING'}" class="badge badge-pending">待审核</span>
+                    <span th:if="${f.status.name() == 'APPROVED'}" class="badge badge-approved">已通过</span>
+                    <span th:if="${f.status.name() == 'REJECTED'}" class="badge badge-rejected">已拒绝</span>
+                </td>
+                <td>
+                    <a class="btn btn-sm" th:href="@{/files/{id}/download(id=${f.id})}">下载</a>
+                    <form th:action="@{/admin/files/{id}/review(id=${f.id})}" method="post"
+                          style="display:inline" th:if="${f.status.name() != 'APPROVED'}">
+                        <input type="hidden" name="approve" value="true">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-sm">通过</button>
+                    </form>
+                    <form th:action="@{/admin/files/{id}/review(id=${f.id})}" method="post"
+                          style="display:inline-flex; align-items:center" th:if="${f.status.name() != 'REJECTED'}">
+                        <input type="hidden" name="approve" value="false">
+                        <input type="text" name="reason" placeholder="驳回原因（可填）" class="inline-input">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-danger btn-sm">驳回</button>
+                    </form>
+                    <form th:action="@{/files/{id}/delete(id=${f.id})}" method="post"
+                          onsubmit="return confirm('确定删除该资料吗？此操作不可恢复。')" style="display:inline">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(files)}">
+                <td colspan="6" class="center muted">暂无资料</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
+    </div>
+</main>
+</body>
+</html>

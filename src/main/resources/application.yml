@@ -1,0 +1,49 @@
+# ===================================================================
+# 校园学习资料安全共享系统 - 主配置（MySQL）
+# ===================================================================
+server:
+  # 监听本机所有网卡，外部通过"分配IP:8080"访问
+  address: 0.0.0.0
+  port: 8080
+  servlet:
+    session:
+      timeout: 30m
+
+spring:
+  application:
+    name: campus-secure-share
+  datasource:
+    # createDatabaseIfNotExist=true：首次启动自动创建 campus_share 数据库
+    url: jdbc:mysql://127.0.0.1:3306/campus_share?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:root}
+    # 数据库密码从环境变量 DB_PASSWORD 读取，禁止在配置文件中明文写入
+    # 本地运行：PowerShell 执行 $env:DB_PASSWORD="你的密码" 后再启动
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  thymeleaf:
+    cache: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+# ---- 应用自定义配置 ----
+app:
+  # 老师分配的 IP（部署后访问地址 http://<该IP>:8080），请改成分配给你的具体 IP
+  public-ip: 172.22.97.1
+  # 上传文件存储目录（位于 Web 根目录之外，防止直接访问）
+  upload-dir: ./uploads
+  # 安全策略
+  max-login-failures: 5
+  lock-duration-minutes: 15
+
+logging:
+  level:
+    org.springframework.security: INFO

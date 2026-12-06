@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('数据概览')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card">
+        <h1>数据概览</h1>
+        <p class="muted">平台基础运行数据统计</p>
+
+        <h2>用户与资料</h2>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <div class="stat-num" th:text="${userCount}">0</div>
+                <div class="stat-label">注册用户数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${fileCount}">0</div>
+                <div class="stat-label">总上传量</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${totalDownloads}">0</div>
+                <div class="stat-label">总下载量</div>
+            </div>
+        </div>
+
+        <h2>审核状态</h2>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <div class="stat-num" th:text="${pendingCount}">0</div>
+                <div class="stat-label">待审核</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${approvedCount}">0</div>
+                <div class="stat-label">已通过</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${rejectedCount}">0</div>
+                <div class="stat-label">已驳回</div>
+            </div>
+        </div>
+
+        <h2>互动数据</h2>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <div class="stat-num" th:text="${favoriteCount}">0</div>
+                <div class="stat-label">收藏总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${likeCount}">0</div>
+                <div class="stat-label">点赞总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${commentCount}">0</div>
+                <div class="stat-label">评论总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-num" th:text="${ratingCount}">0</div>
+                <div class="stat-label">评分次数</div>
+            </div>
+        </div>
+
+        <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
+    </div>
+</main>
+</body>
+</html>

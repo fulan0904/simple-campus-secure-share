@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('安全验证')}"></head>
+<body>
+<div class="auth-wrap">
+    <div class="card">
+        <div class="auth-title">
+            <h1>安全验证</h1>
+            <p class="muted">第二步：请按提示顺序点击图片中的目标汉字</p>
+        </div>
+
+        <div class="alert alert-error" th:if="${param.error != null}">验证码错误，请重试</div>
+
+        <form th:action="@{/login/step2}" method="post" onsubmit="return validateCaptcha()">
+            <div class="captcha-box">
+                <div class="captcha-tip" id="captchaTip" th:text="${captchaTip}"></div>
+                <div class="captcha-img-wrap" id="captchaWrap">
+                    <img id="captchaImg" th:src="@{/captcha}" width="320" height="160" alt="点选验证码">
+                    <div id="captchaMarkers" class="captcha-markers"></div>
+                </div>
+                <div class="captcha-actions">
+                    <button type="button" class="btn-sm btn-link2" id="refreshCaptcha">换一张</button>
+                    <button type="button" class="btn-sm btn-link2" id="resetCaptcha">重选</button>
+                </div>
+                <input type="hidden" name="captcha" id="captchaInput">
+            </div>
+
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <button type="submit" class="btn" style="width:100%">完成登录</button>
+        </form>
+
+        <p class="center mt"><a th:href="@{/login}">返回上一步</a></p>
+    </div>
+</div>
+
+<script>
+    // 目标字数量（与后端 CaptchaService 保持一致）
+    var needCount = 3;
+    var clicks = [];
+    var img = document.getElementById('captchaImg');
+    var markers = document.getElementById('captchaMarkers');
+    var input = document.getElementById('captchaInput');
+
+    function renderMarkers() {
+        markers.innerHTML = '';
+        clicks.forEach(function (c, i) {
+            var m = document.createElement('span');
+            m.className = 'captcha-marker';
+            m.style.left = (c[0] - 12) + 'px';
+            m.style.top = (c[1] - 12) + 'px';
+            m.textContent = (i + 1);
+            markers.appendChild(m);
+        });
+        input.value = JSON.stringify(clicks);
+    }
+
+    function validateCaptcha() {
+        if (clicks.length !== needCount) {
+            alert('请按顺序点击 ' + needCount + ' 个指定汉字');
+            return false;
+        }
+        return true;
+    }
+
+    img.addEventListener('click', function (e) {
+        if (clicks.length >= needCount) { return; }
+        var rect = img.getBoundingClientRect();
+        var x = Math.round(e.clientX - rect.left);
+        var y = Math.round(e.clientY - rect.top);
+        clicks.push([x, y]);
+        renderMarkers();
+    });
+
+    document.getElementById('resetCaptcha').addEventListener('click', function () {
+        clicks = [];
+        renderMarkers();
+    });
+
+    document.getElementById('refreshCaptcha').addEventListener('click', function () {
+        fetch('/captcha/refresh')
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                document.getElementById('captchaTip').textContent = d.tip;
+                img.src = '/captcha?t=' + Date.now();
+                clicks = [];
+                renderMarkers();
+            })
+            .catch(function () {
+                img.src = '/captcha?t=' + Date.now();
+            });
+    });
+</script>
+</body>
+</html>

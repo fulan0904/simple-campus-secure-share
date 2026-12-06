@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('分类管理')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <h1>分类管理</h1>
+    <p class="muted">维护「学科门类 - 课程 - 资料类型」三级分类体系；删除分类不影响已上传资料的展示。</p>
+
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+        <!-- 学科门类 -->
+        <div class="card" style="flex:1; min-width:300px;">
+            <h2>学科门类</h2>
+            <form th:action="@{/admin/categories/add}" method="post" class="inline-form">
+                <input type="hidden" name="type" value="SUBJECT">
+                <input type="text" name="name" placeholder="新学科名称" required class="inline-input">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-sm">添加学科</button>
+            </form>
+            <table class="mt">
+                <tbody>
+                <tr th:each="s : ${subjects}">
+                    <td th:text="${s.name}"></td>
+                    <td style="text-align:right">
+                        <form th:action="@{/admin/categories/{id}/rename(id=${s.id})}" method="post" class="inline-form">
+                            <input type="text" name="name" th:value="${s.name}" class="inline-input">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-sm">改名</button>
+                        </form>
+                        <form th:action="@{/admin/categories/{id}/delete(id=${s.id})}" method="post" style="display:inline"
+                              onsubmit="return confirm('确定删除该学科吗？')">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(subjects)}">
+                    <td class="center muted">暂无学科</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 资料类型 -->
+        <div class="card" style="flex:1; min-width:300px;">
+            <h2>资料类型</h2>
+            <form th:action="@{/admin/categories/add}" method="post" class="inline-form">
+                <input type="hidden" name="type" value="TYPE">
+                <input type="text" name="name" placeholder="新资料类型" required class="inline-input">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-sm">添加类型</button>
+            </form>
+            <table class="mt">
+                <tbody>
+                <tr th:each="t : ${types}">
+                    <td th:text="${t.name}"></td>
+                    <td style="text-align:right">
+                        <form th:action="@{/admin/categories/{id}/rename(id=${t.id})}" method="post" class="inline-form">
+                            <input type="text" name="name" th:value="${t.name}" class="inline-input">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-sm">改名</button>
+                        </form>
+                        <form th:action="@{/admin/categories/{id}/delete(id=${t.id})}" method="post" style="display:inline"
+                              onsubmit="return confirm('确定删除该资料类型吗？')">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(types)}">
+                    <td class="center muted">暂无资料类型</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 课程 -->
+    <div class="card">
+        <h2>课程</h2>
+        <form th:action="@{/admin/categories/add}" method="post" class="inline-form">
+            <input type="hidden" name="type" value="COURSE">
+            <select name="parentId" required class="inline-select">
+                <option value="" disabled selected>选择所属学科</option>
+                <option th:each="s : ${subjects}" th:value="${s.id}" th:text="${s.name}"></option>
+            </select>
+            <input type="text" name="name" placeholder="新课程名称" required class="inline-input">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <button type="submit" class="btn btn-sm">添加课程</button>
+        </form>
+        <table class="mt">
+            <thead>
+            <tr>
+                <th>课程名称</th>
+                <th>所属学科</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${allCourses}">
+                <td th:text="${c.name}"></td>
+                <td th:text="${subjectNames[c.parentId]}"></td>
+                <td>
+                    <form th:action="@{/admin/categories/{id}/rename(id=${c.id})}" method="post" class="inline-form">
+                        <input type="text" name="name" th:value="${c.name}" class="inline-input">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-sm">改名</button>
+                    </form>
+                    <form th:action="@{/admin/categories/{id}/delete(id=${c.id})}" method="post" style="display:inline"
+                          onsubmit="return confirm('确定删除该课程吗？')">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(allCourses)}">
+                <td colspan="3" class="center muted">暂无课程</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
+</main>
+</body>
+</html>
