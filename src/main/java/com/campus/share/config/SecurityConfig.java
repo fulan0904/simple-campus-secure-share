@@ -53,7 +53,7 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 // 公开页面（匿名可访问），含两阶段登录相关路径
-                .requestMatchers("/login", "/login/**", "/register", "/css/**", "/js/**", "/captcha/**", "/", "/home").permitAll()
+                .requestMatchers("/login", "/login/**", "/register", "/css/**", "/js/**", "/images/**", "/captcha/**", "/", "/home").permitAll()
                 // 资料详情页允许匿名查看（仅数字 id；/files/batch-download 等需登录）
                 .requestMatchers(HttpMethod.GET, "/files/{id:\\d+}").permitAll()
                 // 管理接口仅管理员

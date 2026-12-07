@@ -43,6 +43,39 @@
             </div>
         </div>
 
+        <div class="chart-row">
+            <div class="donut" th:if="${reviewTotal > 0}"
+                 th:style="|background: conic-gradient(#ecc94b 0% ${pendingEnd}%, #38a169 ${pendingEnd}% ${approvedEnd}%, #c53030 ${approvedEnd}% 100%)|">
+                <div class="donut-hole">
+                    <div class="donut-total" th:text="${reviewTotal}">0</div>
+                    <div class="donut-label">资料总数</div>
+                </div>
+            </div>
+            <div class="donut donut-empty" th:if="${reviewTotal == 0}">
+                <div class="donut-hole">
+                    <div class="donut-total">0</div>
+                    <div class="donut-label">资料总数</div>
+                </div>
+            </div>
+            <ul class="chart-legend">
+                <li>
+                    <span class="legend-dot dot-pending"></span><span>待审核</span>
+                    <strong th:text="${pendingCount}">0</strong>
+                    <span class="muted" th:text="${pendingPercent} + '%'">0%</span>
+                </li>
+                <li>
+                    <span class="legend-dot dot-approved"></span><span>已通过</span>
+                    <strong th:text="${approvedCount}">0</strong>
+                    <span class="muted" th:text="${approvedPercent} + '%'">0%</span>
+                </li>
+                <li>
+                    <span class="legend-dot dot-rejected"></span><span>已驳回</span>
+                    <strong th:text="${rejectedCount}">0</strong>
+                    <span class="muted" th:text="${rejectedPercent} + '%'">0%</span>
+                </li>
+            </ul>
+        </div>
+
         <h2>互动数据</h2>
         <div class="stat-grid">
             <div class="stat-item">
@@ -60,6 +93,30 @@
             <div class="stat-item">
                 <div class="stat-num" th:text="${ratingCount}">0</div>
                 <div class="stat-label">评分次数</div>
+            </div>
+        </div>
+
+        <p class="muted" th:if="${favoriteCount + likeCount + commentCount + ratingCount == 0}">暂无互动数据</p>
+        <div class="bar-chart" th:if="${favoriteCount + likeCount + commentCount + ratingCount > 0}">
+            <div class="bar-row">
+                <span class="bar-label">收藏</span>
+                <div class="bar-track"><div class="bar-fill bar-favorite" th:style="|width: ${favoritePercent}%;|"></div></div>
+                <span class="bar-value" th:text="${favoriteCount}">0</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">点赞</span>
+                <div class="bar-track"><div class="bar-fill bar-like" th:style="|width: ${likePercent}%;|"></div></div>
+                <span class="bar-value" th:text="${likeCount}">0</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">评论</span>
+                <div class="bar-track"><div class="bar-fill bar-comment" th:style="|width: ${commentPercent}%;|"></div></div>
+                <span class="bar-value" th:text="${commentCount}">0</span>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">评分</span>
+                <div class="bar-track"><div class="bar-fill bar-rating" th:style="|width: ${ratingPercent}%;|"></div></div>
+                <span class="bar-value" th:text="${ratingCount}">0</span>
             </div>
         </div>
 

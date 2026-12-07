@@ -45,11 +45,33 @@ public class User {
     @Column(length = 128)
     private String email;
 
+    /** 是否开启 TOTP 多因子认证 */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean mfaEnabled = false;
+
+    /** AES-GCM 加密后的 TOTP 密钥，禁止明文存储 */
+    @Column(length = 512)
+    private String mfaSecret;
+
+    /** 上次成功验证的 TOTP 时间步，用于防止同一口令重放 */
+    private Long mfaLastUsedStep;
+
+    /** MFA 连续验证失败次数 */
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int mfaFailedAttempts = 0;
+
+    /** MFA 锁定截止时间，null 表示未锁定 */
+    private LocalDateTime mfaLockedUntil;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public boolean isLocked() {
         return lockedUntil != null && lockedUntil.isAfter(LocalDateTime.now());
+    }
+
+    public boolean isMfaLocked() {
+        return mfaLockedUntil != null && mfaLockedUntil.isAfter(LocalDateTime.now());
     }
 
     public Long getId() { return id; }
@@ -78,6 +100,21 @@ public class User {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public boolean isMfaEnabled() { return mfaEnabled; }
+    public void setMfaEnabled(boolean mfaEnabled) { this.mfaEnabled = mfaEnabled; }
+
+    public String getMfaSecret() { return mfaSecret; }
+    public void setMfaSecret(String mfaSecret) { this.mfaSecret = mfaSecret; }
+
+    public Long getMfaLastUsedStep() { return mfaLastUsedStep; }
+    public void setMfaLastUsedStep(Long mfaLastUsedStep) { this.mfaLastUsedStep = mfaLastUsedStep; }
+
+    public int getMfaFailedAttempts() { return mfaFailedAttempts; }
+    public void setMfaFailedAttempts(int mfaFailedAttempts) { this.mfaFailedAttempts = mfaFailedAttempts; }
+
+    public LocalDateTime getMfaLockedUntil() { return mfaLockedUntil; }
+    public void setMfaLockedUntil(LocalDateTime mfaLockedUntil) { this.mfaLockedUntil = mfaLockedUntil; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

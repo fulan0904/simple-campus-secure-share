@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('多因子认证')}"></head>
+<body>
+<div class="auth-wrap">
+    <div class="card">
+        <div class="auth-title">
+            <h1>多因子认证</h1>
+            <p class="muted">第三步：请输入身份验证器中的动态口令</p>
+        </div>
+
+        <div class="alert alert-error" th:if="${param.error != null}">动态口令或恢复码错误，请重试</div>
+
+        <form th:action="@{/login/mfa}" method="post">
+            <div class="form-group">
+                <label for="code">6 位动态口令</label>
+                <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+                       maxlength="20" placeholder="例如 123456" required>
+                <p class="muted">打开手机上的 Google Authenticator / Microsoft Authenticator 查看当前 6 位动态口令；也可输入一次性恢复码。</p>
+            </div>
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <button type="submit" class="btn" style="width:100%">完成登录</button>
+        </form>
+
+        <p class="center mt"><a th:href="@{/login}">返回上一步</a></p>
+    </div>
+</div>
+</body>
+</html>

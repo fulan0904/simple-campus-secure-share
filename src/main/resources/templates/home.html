@@ -72,7 +72,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="f : ${files}">
+            <tr th:each="f : ${files}" class="clickable-row"
+                th:attr="data-url=@{/files/{id}(id=${f.id})}">
                 <td th:if="${loggedIn}"><input type="checkbox" name="ids" th:value="${f.id}" form="batch-form"></td>
                 <td>
                     <a th:href="@{/files/{id}(id=${f.id})}" th:text="${f.title}"></a>
@@ -118,5 +119,27 @@
         </div>
     </div>
 </main>
+
+<script>
+(function () {
+    document.querySelectorAll('tr.clickable-row').forEach(function (row) {
+        row.addEventListener('click', function (e) {
+            // 复选框、链接、按钮等保留各自行为，不触发整行跳转
+            if (e.target.closest('input, a, button, select, textarea, label, form')) {
+                return;
+            }
+            // 用户正在选中文字时不跳转
+            var selection = window.getSelection();
+            if (selection && selection.toString()) {
+                return;
+            }
+            var url = row.getAttribute('data-url');
+            if (url) {
+                window.location.href = url;
+            }
+        });
+    });
+})();
+</script>
 </body>
 </html>

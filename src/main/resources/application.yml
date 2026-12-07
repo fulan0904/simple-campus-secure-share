@@ -43,6 +43,15 @@ app:
   # 安全策略
   max-login-failures: 5
   lock-duration-minutes: 15
+  # TOTP 多因子认证
+  mfa:
+    issuer: Campus Secure Share
+    allowed-time-offset: 1
+    max-failed-attempts: 5
+    lock-minutes: 15
+    # 生产环境建议通过环境变量提供 32 字节 Base64 密钥；留空则自动生成本地 data/mfa.key
+    encryption-key: ${MFA_ENCRYPTION_KEY:}
+    key-file: ./data/mfa.key
 
 logging:
   level:

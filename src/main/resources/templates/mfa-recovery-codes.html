@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('恢复码')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<main class="container">
+    <div class="card">
+        <h1>多因子认证已开启</h1>
+        <div class="alert alert-success">绑定成功！请立即保存以下恢复码，此页面关闭后将无法再次查看。</div>
+        <p class="muted">当手机丢失或无法使用验证器时，可以使用恢复码登录。每个恢复码仅能使用一次。</p>
+
+        <div class="captcha-box">
+            <ul style="columns:2;list-style:none;padding:0">
+                <li th:each="code : ${recoveryCodes}" style="padding:4px 0">
+                    <code th:text="${code}"></code>
+                </li>
+            </ul>
+        </div>
+
+        <p class="mt"><a th:href="@{/account/mfa}">返回账号安全</a></p>
+    </div>
+</main>
+</body>
+</html>

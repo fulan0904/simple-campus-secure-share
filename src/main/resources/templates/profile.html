@@ -42,6 +42,14 @@
                     </td>
                 </tr>
                 <tr>
+                    <th>多因子认证</th>
+                    <td>
+                        <span th:if="${me.mfaEnabled}" class="badge badge-on">已开启</span>
+                        <span th:if="${me.mfaEnabled == false}" class="badge badge-off">未开启</span>
+                        <a class="btn btn-sm" th:href="@{/account/mfa}" style="margin-left:8px">设置</a>
+                    </td>
+                </tr>
+                <tr>
                     <th>注册时间</th>
                     <td th:text="${#temporals.format(me.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
                 </tr>

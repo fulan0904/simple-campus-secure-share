@@ -9,33 +9,122 @@
 </head>
 <body>
 
-<nav class="navbar" th:fragment="nav">
-    <div class="nav-inner">
+<div th:fragment="nav" class="layout-nav">
+    <script>document.body.classList.add('has-sidebar');</script>
+
+    <header class="topbar">
         <a class="brand" th:href="@{/home}">校园学习资料安全共享系统</a>
-        <div class="nav-links">
-            <a th:href="@{/home}"
-               th:classappend="${#strings.startsWith(currentPath,'/home') or #strings.startsWith(currentPath,'/files')} ? 'active'">首页</a>
-            <a sec:authorize="!hasRole('ANONYMOUS')" th:href="@{/profile}"
-               th:classappend="${#strings.startsWith(currentPath,'/profile') or #strings.startsWith(currentPath,'/account')} ? 'active'">个人中心</a>
-            <a sec:authorize="hasRole('ROLE_ADMIN')" th:href="@{/admin}"
-               th:classappend="${#strings.startsWith(currentPath,'/admin')} ? 'active'">管理后台</a>
-        </div>
-        <div class="nav-user" sec:authorize="!hasRole('ANONYMOUS')">
+        <div class="topbar-user" sec:authorize="!hasRole('ANONYMOUS')">
             <span>你好，<strong sec:authentication="name">用户</strong></span>
-            <a th:href="@{/account/password}" style="color:#cbd5e0">修改密码</a>
-            <form th:action="@{/logout}" method="post" style="display:inline">
+            <img class="avatar" th:src="@{/images/school-logo.png}" alt="头像">
+        </div>
+        <div class="topbar-user" sec:authorize="hasRole('ANONYMOUS')">
+            <a th:href="@{/login}">登录</a>
+            <a th:href="@{/register}">注册</a>
+            <img class="avatar" th:src="@{/images/school-logo.png}" alt="头像">
+        </div>
+    </header>
+
+    <aside class="sidebar">
+        <nav class="sidebar-nav">
+            <a th:href="@{/home}" class="side-item"
+               th:classappend="${#strings.startsWith(currentPath,'/home') or #strings.startsWith(currentPath,'/files')} ? 'active'">首页</a>
+
+            <a th:href="@{/profile(tab='info')}" class="side-item profile-toggle"
+               th:classappend="${#strings.startsWith(currentPath,'/profile') or #strings.startsWith(currentPath,'/account')} ? 'active'">个人中心</a>
+
+            <div class="side-submenu"
+                 th:classappend="${#strings.startsWith(currentPath,'/profile') or #strings.startsWith(currentPath,'/account')} ? 'open'">
+                <a th:href="@{/profile(tab='info')}"
+                   th:classappend="${#strings.startsWith(currentPath,'/profile') and (param.tab == null or param.tab[0] == 'info')} ? 'active'">个人信息</a>
+                <a th:href="@{/profile(tab='uploads')}"
+                   th:classappend="${#strings.startsWith(currentPath,'/profile') and param.tab != null and param.tab[0] == 'uploads'} ? 'active'">我的上传</a>
+                <a th:href="@{/profile(tab='favorites')}"
+                   th:classappend="${#strings.startsWith(currentPath,'/profile') and param.tab != null and param.tab[0] == 'favorites'} ? 'active'">我的收藏</a>
+                <a th:href="@{/profile(tab='history')}"
+                   th:classappend="${#strings.startsWith(currentPath,'/profile') and param.tab != null and param.tab[0] == 'history'} ? 'active'">下载历史</a>
+                <a th:href="@{/account/password}"
+                   th:classappend="${#strings.startsWith(currentPath,'/account/password')} ? 'active'">修改密码</a>
+                <a th:href="@{/account/mfa}"
+                   th:classappend="${#strings.startsWith(currentPath,'/account/mfa')} ? 'active'">账号安全</a>
+            </div>
+
+            <a sec:authorize="hasRole('ROLE_ADMIN')" th:href="@{/admin}" class="side-item nav-admin-link"
+               th:classappend="${#strings.startsWith(currentPath,'/admin')} ? 'active'">管理后台<span class="nav-badge"
+                    th:if="${pendingCount != null and pendingCount > 0}"
+                    th:text="${pendingCount}"></span></a>
+
+            <form sec:authorize="!hasRole('ANONYMOUS')" th:action="@{/logout}" method="post" class="side-logout">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <button type="submit" class="btn-link">退出</button>
+                <button type="submit" class="side-item side-button">退出账号</button>
             </form>
-        </div>
-        <div class="nav-user" sec:authorize="hasRole('ANONYMOUS')">
-            <a th:href="@{/login}" style="color:#fff">登录</a>
-            <a th:href="@{/register}" style="color:#cbd5e0">注册</a>
-        </div>
-        <!-- 校徽常驻显示（登录/未登录状态均可见） -->
-        <img class="nav-logo" th:src="@{/images/school-logo.png}" alt="校徽">
-    </div>
-</nav>
+
+            <div sec:authorize="hasRole('ANONYMOUS')" class="side-anonymous">
+                <a th:href="@{/login}" class="side-item">登录</a>
+                <a th:href="@{/register}" class="side-item">注册</a>
+            </div>
+        </nav>
+    </aside>
+    <div class="sidebar-resizer" tabindex="0" role="separator" aria-orientation="vertical"
+         aria-label="调整侧栏宽度" aria-valuemin="180" aria-valuemax="360" aria-valuenow="240"></div>
+
+    <script>
+    (function () {
+        var toggle = document.querySelector('.profile-toggle');
+        var submenu = document.querySelector('.side-submenu');
+        if (toggle && submenu) {
+            toggle.addEventListener('click', function () {
+                submenu.classList.add('open');
+            });
+        }
+
+        var handle = document.querySelector('.sidebar-resizer');
+        if (!handle) { return; }
+        var MIN = 180, MAX = 360, DEFAULT = 240, KEY = 'campus-sidebar-width';
+
+        function currentWidth() {
+            return parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'), 10) || DEFAULT;
+        }
+        function applyWidth(px) {
+            var width = Math.min(MAX, Math.max(MIN, Math.round(px)));
+            document.documentElement.style.setProperty('--sidebar-width', width + 'px');
+            handle.setAttribute('aria-valuenow', width);
+            try { localStorage.setItem(KEY, width); } catch (e) {}
+        }
+
+        try {
+            var saved = parseInt(localStorage.getItem(KEY), 10);
+            if (!isNaN(saved)) { applyWidth(saved); }
+        } catch (e) {}
+        applyWidth(currentWidth());
+
+        var dragging = false;
+        handle.addEventListener('pointerdown', function (e) {
+            dragging = true;
+            document.body.classList.add('resizing-sidebar');
+            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+            e.preventDefault();
+        });
+        window.addEventListener('pointermove', function (e) {
+            if (dragging) { applyWidth(e.clientX); }
+        });
+        window.addEventListener('pointerup', function () {
+            if (dragging) {
+                dragging = false;
+                document.body.classList.remove('resizing-sidebar');
+            }
+        });
+        handle.addEventListener('keydown', function (e) {
+            var width = currentWidth();
+            if (e.key === 'ArrowLeft') { applyWidth(width - 16); e.preventDefault(); }
+            else if (e.key === 'ArrowRight') { applyWidth(width + 16); e.preventDefault(); }
+            else if (e.key === 'Home') { applyWidth(MIN); e.preventDefault(); }
+            else if (e.key === 'End') { applyWidth(MAX); e.preventDefault(); }
+        });
+        handle.addEventListener('dblclick', function () { applyWidth(DEFAULT); });
+    })();
+    </script>
+</div>
 
 <div th:fragment="alerts">
     <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>

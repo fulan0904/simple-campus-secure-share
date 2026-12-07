@@ -16,6 +16,7 @@
                 <th>用户名</th>
                 <th>角色</th>
                 <th>状态</th>
+                <th>MFA</th>
                 <th>注册时间</th>
                 <th>操作</th>
             </tr>
@@ -31,6 +32,10 @@
                 <td>
                     <span th:if="${u.enabled}" class="badge badge-on">启用</span>
                     <span th:if="${!u.enabled}" class="badge badge-off">禁用</span>
+                </td>
+                <td>
+                    <span th:if="${u.mfaEnabled}" class="badge badge-on">已开启</span>
+                    <span th:if="${u.mfaEnabled == false}" class="badge badge-off">未开启</span>
                 </td>
                 <td th:text="${#temporals.format(u.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
                 <td>
@@ -51,6 +56,12 @@
                         <button type="submit" class="btn btn-sm"
                                 th:classappend="${u.enabled} ? 'btn-danger' : ''"
                                 th:text="${u.enabled} ? '禁用' : '启用'">禁用</button>
+                    </form>
+                    <form th:if="${u.mfaEnabled and u.username != #authentication.name}"
+                          th:action="@{/admin/users/{id}/mfa-reset(id=${u.id})}" method="post" style="display:inline"
+                          onsubmit="return confirm('确定重置该用户的 MFA 吗？重置后用户下次登录需重新绑定。')">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-sm btn-danger">重置MFA</button>
                     </form>
                 </td>
             </tr>

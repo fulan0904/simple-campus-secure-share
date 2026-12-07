@@ -6,6 +6,7 @@ import com.campus.share.service.AuditService;
 import com.campus.share.service.CategoryService;
 import com.campus.share.service.FileService;
 import com.campus.share.service.InteractionService;
+import com.campus.share.service.MfaService;
 import com.campus.share.service.UserService;
 import com.campus.share.entity.CategoryType;
 import com.campus.share.entity.FileStatus;
@@ -32,17 +33,20 @@ public class AdminController {
     private final AuditService auditService;
     private final CategoryService categoryService;
     private final InteractionService interactionService;
+    private final MfaService mfaService;
 
     public AdminController(UserService userService,
                            FileService fileService,
                            AuditService auditService,
                            CategoryService categoryService,
-                           InteractionService interactionService) {
+                           InteractionService interactionService,
+                           MfaService mfaService) {
         this.userService = userService;
         this.fileService = fileService;
         this.auditService = auditService;
         this.categoryService = categoryService;
         this.interactionService = interactionService;
+        this.mfaService = mfaService;
     }
 
     @GetMapping
@@ -81,6 +85,20 @@ public class AdminController {
         try {
             userService.changeRole(id, role, auth.getName(), ClientIpUtil.getClientIp(request));
             ra.addFlashAttribute("success", "角色已调整");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/users/{id}/mfa-reset")
+    public String resetMfa(@PathVariable Long id,
+                           Authentication auth,
+                           HttpServletRequest request,
+                           RedirectAttributes ra) {
+        try {
+            mfaService.reset(id, auth.getName(), ClientIpUtil.getClientIp(request));
+            ra.addFlashAttribute("success", "已重置该用户的 MFA，用户下次登录需重新绑定");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -167,17 +185,51 @@ public class AdminController {
 
     @GetMapping("/stats")
     public String stats(Model model) {
+        long pending = fileService.pendingCount();
+        long approved = fileService.countByStatus(FileStatus.APPROVED);
+        long rejected = fileService.countByStatus(FileStatus.REJECTED);
+        long reviewTotal = pending + approved + rejected;
+
+        int pendingPct = percent(pending, reviewTotal);
+        int approvedPct = percent(approved, reviewTotal);
+        int pendingEnd = pendingPct;
+        int approvedEnd = Math.min(100, pendingEnd + approvedPct);
+        int rejectedPct = reviewTotal == 0 ? 0 : 100 - approvedEnd;
+
+        long favorite = interactionService.totalFavorites();
+        long like = interactionService.totalLikes();
+        long comment = interactionService.totalComments();
+        long rating = interactionService.totalRatings();
+        long interactionMax = Math.max(Math.max(favorite, like), Math.max(comment, rating));
+
         model.addAttribute("userCount", userService.count());
         model.addAttribute("fileCount", fileService.count());
-        model.addAttribute("pendingCount", fileService.pendingCount());
-        model.addAttribute("approvedCount", fileService.countByStatus(FileStatus.APPROVED));
-        model.addAttribute("rejectedCount", fileService.countByStatus(FileStatus.REJECTED));
+        model.addAttribute("pendingCount", pending);
+        model.addAttribute("approvedCount", approved);
+        model.addAttribute("rejectedCount", rejected);
+        model.addAttribute("reviewTotal", reviewTotal);
+        model.addAttribute("pendingPercent", pendingPct);
+        model.addAttribute("approvedPercent", approvedPct);
+        model.addAttribute("rejectedPercent", rejectedPct);
+        model.addAttribute("pendingEnd", pendingEnd);
+        model.addAttribute("approvedEnd", approvedEnd);
         model.addAttribute("totalDownloads", fileService.sumDownloadCount());
-        model.addAttribute("favoriteCount", interactionService.totalFavorites());
-        model.addAttribute("likeCount", interactionService.totalLikes());
-        model.addAttribute("commentCount", interactionService.totalComments());
-        model.addAttribute("ratingCount", interactionService.totalRatings());
+        model.addAttribute("favoriteCount", favorite);
+        model.addAttribute("likeCount", like);
+        model.addAttribute("commentCount", comment);
+        model.addAttribute("ratingCount", rating);
+        model.addAttribute("favoritePercent", percent(favorite, interactionMax));
+        model.addAttribute("likePercent", percent(like, interactionMax));
+        model.addAttribute("commentPercent", percent(comment, interactionMax));
+        model.addAttribute("ratingPercent", percent(rating, interactionMax));
         return "admin-stats";
+    }
+
+    private int percent(long value, long total) {
+        if (total <= 0) {
+            return 0;
+        }
+        return (int) Math.round(value * 100.0 / total);
     }
 
     @GetMapping("/logs")

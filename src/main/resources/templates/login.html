@@ -12,8 +12,12 @@
         <div class="alert alert-success" th:if="${param.logout != null}">已安全退出登录</div>
         <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
         <div class="alert alert-error" th:if="${param.error != null and param.reason != null and param.reason[0] == 'bad'}">用户名或密码错误</div>
-        <div class="alert alert-error" th:if="${param.error != null and param.reason != null and param.reason[0] == 'locked'}">账号已锁定，请稍后再试</div>
+        <div class="alert alert-error" th:if="${param.error != null and param.reason != null and param.reason[0] == 'locked'}">
+            <span th:if="${lockUntilMillis != null}" id="lockCountdown" th:attr="data-unlock=${lockUntilMillis}">账号已锁定，请稍后再试</span>
+            <span th:if="${lockUntilMillis == null}">账号已锁定，请稍后再试</span>
+        </div>
         <div class="alert alert-error" th:if="${param.error != null and param.reason != null and param.reason[0] == 'disabled'}">账号已被禁用，请联系管理员</div>
+        <div class="alert alert-error" th:if="${param.error != null and param.reason != null and param.reason[0] == 'mfa_locked'}">动态口令连续错误次数过多，请稍后再试</div>
         <div class="alert alert-error" th:if="${param.error != null and (param.reason == null or param.reason[0] == 'unknown')}">登录失败</div>
 
         <form th:action="@{/login/step1}" method="post">
@@ -32,5 +36,26 @@
         <p class="center mt">还没有账号？<a th:href="@{/register}">立即注册</a></p>
     </div>
 </div>
+
+<script>
+(function () {
+    var el = document.getElementById('lockCountdown');
+    if (!el) { return; }
+    var unlockAt = parseInt(el.getAttribute('data-unlock'), 10);
+    if (isNaN(unlockAt)) { return; }
+    function render() {
+        var remain = Math.max(0, Math.ceil((unlockAt - Date.now()) / 1000));
+        if (remain === 0) {
+            el.textContent = '锁定已解除，请重新登录';
+            return;
+        }
+        var minutes = Math.floor(remain / 60);
+        var seconds = remain % 60;
+        el.textContent = '账号已锁定，请 ' + (minutes > 0 ? minutes + ' 分 ' : '') + seconds + ' 秒后重试';
+        setTimeout(render, 1000);
+    }
+    render();
+})();
+</script>
 </body>
 </html>

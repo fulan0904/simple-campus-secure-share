@@ -1,9 +1,12 @@
 package com.campus.share.controller;
 
+import com.campus.share.entity.User;
 import com.campus.share.repository.UserRepository;
 import com.campus.share.security.ClientIpUtil;
+import com.campus.share.security.LoginSessionKeys;
 import com.campus.share.service.AuditService;
 import com.campus.share.service.CaptchaService;
+import com.campus.share.service.LoginFlowService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -15,10 +18,6 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,23 +25,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
- * 两阶段登录：
- * 阶段 1 —— POST /login/step1 校验账号密码，通过后在 Session 暂存认证结果；
- * 阶段 2 —— GET /login/captcha 展示点选验证码，POST /login/step2 校验验证码后完成登录。
+ * 两阶段登录（账号密码 → 点选验证码）。若用户开启 TOTP，验证码通过后跳转 MFA 校验。
  */
 @Controller
 public class LoginController {
-
-    private static final String PENDING_AUTH_KEY = "PENDING_AUTHENTICATION";
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final CaptchaService captchaService;
-    private final SecurityContextRepository securityContextRepository =
-            new HttpSessionSecurityContextRepository();
+    private final LoginFlowService loginFlowService;
 
     @Value("${app.max-login-failures:5}")
     private int maxFailures;
@@ -53,16 +48,28 @@ public class LoginController {
     public LoginController(AuthenticationManager authenticationManager,
                            UserRepository userRepository,
                            AuditService auditService,
-                           CaptchaService captchaService) {
+                           CaptchaService captchaService,
+                           LoginFlowService loginFlowService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.captchaService = captchaService;
+        this.loginFlowService = loginFlowService;
     }
 
     /** 阶段 1：账号密码表单页。 */
     @GetMapping("/login")
-    public String loginForm() {
+    public String loginForm(HttpSession session, Model model) {
+        Object lockedUntil = session.getAttribute(LoginSessionKeys.LOCKED_UNTIL);
+        if (lockedUntil instanceof LocalDateTime) {
+            LocalDateTime until = (LocalDateTime) lockedUntil;
+            if (until.isAfter(LocalDateTime.now())) {
+                model.addAttribute("lockUntilMillis",
+                        until.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
+            } else {
+                session.removeAttribute(LoginSessionKeys.LOCKED_UNTIL);
+            }
+        }
         return "login";
     }
 
@@ -75,10 +82,11 @@ public class LoginController {
         try {
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(username, password));
-            session.setAttribute(PENDING_AUTH_KEY, auth);
+            session.removeAttribute(LoginSessionKeys.LOCKED_UNTIL);
+            session.setAttribute(LoginSessionKeys.PENDING_AUTH, auth);
             return "redirect:/login/captcha";
         } catch (AuthenticationException e) {
-            handleFailure(username, e, request);
+            handleFailure(username, e, request, session);
             return "redirect:/login?error&reason=" + reasonOf(e);
         }
     }
@@ -92,12 +100,12 @@ public class LoginController {
         return "login-captcha";
     }
 
-    /** 阶段 2：校验验证码，通过后提交认证结果完成登录。 */
+    /** 阶段 2：校验验证码，通过后进入 MFA（若已开启）或直接完成登录。 */
     @PostMapping("/login/step2")
     public String step2(HttpServletRequest request,
                         HttpServletResponse response,
                         HttpSession session) {
-        Authentication auth = (Authentication) session.getAttribute(PENDING_AUTH_KEY);
+        Authentication auth = (Authentication) session.getAttribute(LoginSessionKeys.PENDING_AUTH);
         if (!captchaService.verify(request, session)) {
             String username = auth != null ? auth.getName() : request.getParameter("username");
             auditService.record(username, "LOGIN_FAILED",
@@ -105,43 +113,46 @@ public class LoginController {
             return "redirect:/login/captcha?error";
         }
 
-        session.removeAttribute(PENDING_AUTH_KEY);
         if (auth == null) {
+            session.removeAttribute(LoginSessionKeys.PENDING_AUTH);
             return "redirect:/login";
         }
 
-        // 提交认证结果到安全上下文并持久化到会话
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(auth);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
-        // 会话固定攻击防护：登录成功后更换会话 ID
-        request.changeSessionId();
+        User user = userRepository.findByUsername(auth.getName()).orElse(null);
+        if (user == null) {
+            session.removeAttribute(LoginSessionKeys.PENDING_AUTH);
+            return "redirect:/login";
+        }
 
-        String username = auth.getName();
-        userRepository.findByUsername(username).ifPresent(u -> {
-            u.setFailedAttempts(0);
-            u.setLockedUntil(null);
-            userRepository.save(u);
-        });
-        auditService.record(username, "LOGIN_SUCCESS", "登录成功",
-                ClientIpUtil.getClientIp(request));
+        // 已开启 MFA：暂不提交认证，进入 TOTP 校验
+        if (user.isMfaEnabled()) {
+            session.setAttribute(LoginSessionKeys.MFA_PENDING, Boolean.TRUE);
+            return "redirect:/login/mfa";
+        }
+
+        loginFlowService.completeLogin(auth, request, response, session, "密码 + 图形验证码");
         return "redirect:/home";
     }
 
-    private void handleFailure(String username, AuthenticationException e, HttpServletRequest request) {
+    private void handleFailure(String username, AuthenticationException e,
+                               HttpServletRequest request, HttpSession session) {
         String ip = ClientIpUtil.getClientIp(request);
         String reason = reasonOf(e);
-        if (e instanceof BadCredentialsException && username != null && !username.isBlank()) {
+        if (username != null && !username.isBlank()) {
             String name = username;
             userRepository.findByUsername(name).ifPresent(u -> {
-                int attempts = u.getFailedAttempts() + 1;
-                u.setFailedAttempts(attempts);
-                if (attempts >= maxFailures) {
-                    u.setLockedUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
-                    u.setFailedAttempts(0);
+                if (e instanceof BadCredentialsException) {
+                    int attempts = u.getFailedAttempts() + 1;
+                    u.setFailedAttempts(attempts);
+                    if (attempts >= maxFailures) {
+                        u.setLockedUntil(LocalDateTime.now().plusMinutes(lockDurationMinutes));
+                        u.setFailedAttempts(0);
+                    }
+                    userRepository.save(u);
                 }
-                userRepository.save(u);
+                if (e instanceof LockedException || u.isLocked()) {
+                    session.setAttribute(LoginSessionKeys.LOCKED_UNTIL, u.getLockedUntil());
+                }
             });
         }
         auditService.record(username, "LOGIN_FAILED",
