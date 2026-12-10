@@ -8,7 +8,10 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="card">
-        <h1>资料审核</h1>
+        <div class="page-header">
+            <h1>资料审核</h1>
+            <a class="btn btn-sm" th:href="@{/admin}">返回管理后台</a>
+        </div>
         <table>
             <thead>
             <tr>
@@ -66,7 +69,6 @@
             </tr>
             </tbody>
         </table>
-        <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
     </div>
 </main>
 </body>

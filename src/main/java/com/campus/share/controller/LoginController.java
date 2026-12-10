@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Base64;
 
 /**
  * 两阶段登录（账号密码 → 点选验证码）。若用户开启 TOTP，验证码通过后跳转 MFA 校验。
@@ -97,6 +98,8 @@ public class LoginController {
         CaptchaService.CaptchaData data = captchaService.generate();
         captchaService.save(session, data);
         model.addAttribute("captchaTip", data.getTip());
+        // 图片与提示语来自同一份验证码数据，直接内嵌，避免二次请求或缓存导致错位
+        model.addAttribute("captchaImage", Base64.getEncoder().encodeToString(data.getImage()));
         return "login-captcha";
     }
 

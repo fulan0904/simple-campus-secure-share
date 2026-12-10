@@ -67,9 +67,21 @@ public class CaptchaService {
         Collections.shuffle(rarePool, rnd);
         Collections.shuffle(commonPool, rnd);
 
-        List<String> shown = new ArrayList<>();
-        shown.addAll(rarePool.subList(0, 3));
-        shown.addAll(commonPool.subList(0, 3));
+        // 依次从两个字库取字并去重，避免生僻字与常用字重叠导致同一个字重复出现
+        LinkedHashSet<String> picked = new LinkedHashSet<>();
+        for (String c : rarePool) {
+            if (picked.size() >= 3) {
+                break;
+            }
+            picked.add(c);
+        }
+        for (String c : commonPool) {
+            if (picked.size() >= 6) {
+                break;
+            }
+            picked.add(c);
+        }
+        List<String> shown = new ArrayList<>(picked);
         Collections.shuffle(shown, rnd);
 
         // 从 6 个里随机选 3 个作为目标字（随机顺序）
@@ -127,8 +139,14 @@ public class CaptchaService {
             throw new IllegalStateException("生成验证码图片失败", e);
         }
 
+        // 按目标字的先后顺序保存坐标，避免以字符为键时同字互相覆盖
+        List<int[]> targetPositions = new ArrayList<>();
+        for (String t : targets) {
+            targetPositions.add(positions.get(t));
+        }
+
         String tip = "请依次点击：" + String.join("、", targets);
-        return new CaptchaData(imageBytes, targets, positions, tip);
+        return new CaptchaData(imageBytes, targets, targetPositions, tip);
     }
 
     /** 旋转 + 斜切 + 横向波纹切片，模拟轻微扭曲的手写效果。 */
@@ -201,13 +219,13 @@ public class CaptchaService {
     public static class CaptchaData {
         private final byte[] image;
         private final List<String> targets;
-        private final Map<String, int[]> positions;
+        private final List<int[]> targetPositions;
         private final String tip;
 
-        public CaptchaData(byte[] image, List<String> targets, Map<String, int[]> positions, String tip) {
+        public CaptchaData(byte[] image, List<String> targets, List<int[]> targetPositions, String tip) {
             this.image = image;
             this.targets = targets;
-            this.positions = positions;
+            this.targetPositions = targetPositions;
             this.tip = tip;
         }
 
@@ -229,7 +247,7 @@ public class CaptchaService {
                     return false;
                 }
                 for (int i = 0; i < targets.size(); i++) {
-                    int[] pos = positions.get(targets.get(i));
+                    int[] pos = targetPositions.get(i);
                     int[] click = clicks.get(i);
                     if (Math.abs(click[0] - pos[0]) > TOLERANCE
                             || Math.abs(click[1] - pos[1]) > TOLERANCE) {

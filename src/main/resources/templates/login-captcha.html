@@ -15,7 +15,7 @@
             <div class="captcha-box">
                 <div class="captcha-tip" id="captchaTip" th:text="${captchaTip}"></div>
                 <div class="captcha-img-wrap" id="captchaWrap">
-                    <img id="captchaImg" th:src="@{/captcha}" width="320" height="160" alt="点选验证码">
+                    <img id="captchaImg" th:src="'data:image/png;base64,' + ${captchaImage}" width="320" height="160" alt="点选验证码">
                     <div id="captchaMarkers" class="captcha-markers"></div>
                 </div>
                 <div class="captcha-actions">
@@ -81,7 +81,7 @@
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 document.getElementById('captchaTip').textContent = d.tip;
-                img.src = '/captcha?t=' + Date.now();
+                img.src = 'data:image/png;base64,' + d.image;
                 clicks = [];
                 renderMarkers();
             })

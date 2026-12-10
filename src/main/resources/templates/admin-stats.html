@@ -8,7 +8,10 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="card">
-        <h1>数据概览</h1>
+        <div class="page-header">
+            <h1>数据概览</h1>
+            <a class="btn btn-sm" th:href="@{/admin}">返回管理后台</a>
+        </div>
         <p class="muted">平台基础运行数据统计</p>
 
         <h2>用户与资料</h2>
@@ -120,7 +123,6 @@
             </div>
         </div>
 
-        <p class="mt"><a th:href="@{/admin}">返回管理后台</a></p>
     </div>
 </main>
 </body>

@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Base64;
 import java.util.Map;
 
 /**
@@ -40,6 +41,8 @@ public class CaptchaController {
     public Map<String, String> refresh(HttpSession session) {
         CaptchaService.CaptchaData data = captchaService.generate();
         captchaService.save(session, data);
-        return Map.of("tip", data.getTip());
+        return Map.of(
+                "tip", data.getTip(),
+                "image", Base64.getEncoder().encodeToString(data.getImage()));
     }
 }
