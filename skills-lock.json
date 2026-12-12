@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "reviewing-technical-prose": {
+      "commit": "d6c17be81adad54ee9b0fc90af54e3817846011d",
+      "computedHash": "bd571366d7a4a8fcb08ce30039ec656c25ef536b5da20aa97f38dd2389caa8d4",
+      "skillPath": "plugins/technical-writer/skills/reviewing-technical-prose/SKILL.md",
+      "source": "riekelt/technical-writer",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
